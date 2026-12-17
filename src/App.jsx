@@ -36,8 +36,12 @@ import {
   Ban,
   LogIn as JoinIcon,
   RotateCcw,
-  Loader2,
-  Cpu
+  Cpu,
+  Award,
+  User,
+  Zap,
+  Star,
+  CheckCircle2
 } from 'lucide-react';
 
 const firebaseConfig = typeof __firebase_config !== 'undefined'
@@ -122,6 +126,12 @@ export default function App() {
   const [showRoomStyleModal, setShowRoomStyleModal] = useState(false);
   const [showReportDashboard, setShowReportDashboard] = useState(false);
   const [showBanModal, setShowBanModal] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+
+  const [customRoomStatus, setCustomRoomStatus] = useState(() => {
+    const saved = localStorage.getItem('hub_user_room_statuses');
+    return saved ? JSON.parse(saved) : {};
+  });
 
   const [reportTargetUser, setReportTargetUser] = useState('');
   const [reportReason, setReportReason] = useState('');
@@ -157,18 +167,14 @@ export default function App() {
 
   const chatEndRef = useRef(null);
 
-  // Dynamic Browser Tab Favicon & Title Setter
   useEffect(() => {
     document.title = inRoom && roomId ? `CyberHub | #${roomId}` : `CyberHub - Interactive Rooms`;
-    
     let faviconLink = document.querySelector("link[rel*='icon']");
     if (!faviconLink) {
       faviconLink = document.createElement('link');
       faviconLink.rel = 'shortcut icon';
       document.getElementsByTagName('head')[0].appendChild(faviconLink);
     }
-    
-    // Glowing Cyber Logo SVG Favicon
     const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="25" fill="%230f172a"/><path d="M50 20L80 40V70L50 90L20 70V40Z" fill="none" stroke="%2306b6d4" stroke-width="8"/><circle cx="50" cy="50" r="12" fill="%23ec4899"/></svg>`;
     faviconLink.href = `data:image/svg+xml,${svgIcon}`;
   }, [inRoom, roomId]);
@@ -192,6 +198,10 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('hub_banned_users', JSON.stringify(bannedList));
   }, [bannedList]);
+
+  useEffect(() => {
+    localStorage.setItem('hub_user_room_statuses', JSON.stringify(customRoomStatus));
+  }, [customRoomStatus]);
 
   useEffect(() => {
     const initAuth = async () => {
@@ -308,6 +318,7 @@ export default function App() {
       setRoomStyles({});
       setMessages([]);
       setJoinRequests([]);
+      setCustomRoomStatus({});
       setIsProfileSet(false);
       setInRoom(false);
       setUserName('');
@@ -543,6 +554,18 @@ export default function App() {
     setShowRoomStyleModal(false);
   };
 
+  const handleSetRoomStatus = (e) => {
+    e.preventDefault();
+    const statusText = e.target.elements.roomTag.value.trim();
+    if (!statusText || !roomId) return;
+
+    setCustomRoomStatus((prev) => ({
+      ...prev,
+      [`${userName}_${roomId}`]: statusText
+    }));
+    e.target.reset();
+  };
+
   const handleApproveUser = (targetUser) => {
     const updatedReqs = joinRequests.filter(r => r.user !== targetUser);
     setJoinRequests(updatedReqs);
@@ -611,6 +634,7 @@ export default function App() {
     if ((!inputMessage.trim() && !mediaUrlInput.trim()) || !roomId) return;
 
     const isCreator = roomCreators[roomId] === userName;
+    const roomBadge = customRoomStatus[`${userName}_${roomId}`] || null;
 
     const newMsg = {
       id: Date.now(),
@@ -618,6 +642,7 @@ export default function App() {
       userName: userName,
       userIcon: currentBadgeIcon,
       userGradient: userGradient,
+      userRoomBadge: roomBadge,
       rank: userRank,
       isAdmin: isAdmin,
       isCreator: isCreator,
@@ -642,7 +667,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-mono overflow-hidden relative">
 
-      {/* FULL-SCREEN AUTHENTICATION LOADING PORTAL */}
+      {/* AUTHENTICATION LOADING OVERLAY */}
       {isAuthenticating && (
         <div className="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-xl flex flex-col items-center justify-center p-6 text-center">
           <div className="relative flex items-center justify-center mb-6">
@@ -655,7 +680,7 @@ export default function App() {
         </div>
       )}
 
-      {/* UPGRADED ULTRA DISCO MODE OVERLAY */}
+      {/* DISCO EVENT SHOW */}
       {activeDiscoMode && (
         <div className="fixed inset-0 z-50 pointer-events-none flex flex-col items-center justify-start bg-black/60 backdrop-blur-md overflow-hidden">
           <div className="absolute inset-0 bg-gradient-to-r from-pink-500/40 via-cyan-500/40 to-amber-500/40 animate-pulse" />
@@ -672,7 +697,7 @@ export default function App() {
         </div>
       )}
 
-      {/* UPGRADED ULTRA MATRIX CODE RAIN OVERLAY */}
+      {/* MATRIX EVENT RAIN */}
       {activeMatrixMode && (
         <div className="fixed inset-0 z-50 pointer-events-none bg-black/95 flex flex-col items-center justify-center p-6 text-center overflow-hidden">
           <div className="absolute inset-0 opacity-70 font-mono text-emerald-400 text-xs leading-none overflow-hidden select-none whitespace-pre">
@@ -704,6 +729,78 @@ export default function App() {
           >
             Return to Login
           </button>
+        </div>
+      )}
+
+      {/* USER PROFILE & UNLOCKED BADGES MODAL */}
+      {showProfileModal && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-5">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div className="flex items-center gap-2 text-cyan-400 font-black">
+                <User className="w-5 h-5" /> Cyber Profile & Badges
+              </div>
+              <button onClick={() => setShowProfileModal(false)} className="text-slate-400 hover:text-white font-bold">✕</button>
+            </div>
+
+            <div className="flex items-center gap-4 bg-slate-950 p-4 rounded-2xl border border-slate-800">
+              <div className={`w-14 h-14 rounded-2xl bg-gradient-to-tr ${userGradient} flex items-center justify-center text-3xl shadow-lg`}>
+                {currentBadgeIcon}
+              </div>
+              <div>
+                <h3 className="text-lg font-black text-white flex items-center gap-2">
+                  {userName} {isAdmin && <Crown className="w-4 h-4 text-amber-400" />}
+                </h3>
+                <p className="text-xs text-cyan-400 font-bold">Rank Level {userRank}</p>
+                <p className="text-[10px] text-slate-500 mt-0.5">Online Time: {Math.floor(activeSeconds / 60)} minutes</p>
+              </div>
+            </div>
+
+            {/* Custom Room Tag Form */}
+            {inRoom && (
+              <form onSubmit={handleSetRoomStatus} className="space-y-2">
+                <label className="block text-xs font-bold uppercase text-slate-400">
+                  Custom Emblem for Room <span className="text-cyan-400">#{roomId}</span>
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    name="roomTag"
+                    type="text"
+                    placeholder="e.g. ⚡ VIP Tag"
+                    className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-cyan-400"
+                  />
+                  <button type="submit" className="bg-cyan-500 text-slate-950 font-black text-xs px-4 py-2 rounded-xl">
+                    Save Tag
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* Unlocked Badges Showcase */}
+            <div>
+              <label className="block text-xs font-bold uppercase text-slate-400 mb-2 flex items-center gap-1.5">
+                <Award className="w-4 h-4 text-amber-400" /> Unlocked Achievements
+              </label>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className={`p-3 rounded-xl border ${userRank >= 0 ? 'bg-slate-950 border-cyan-500/40 text-cyan-300' : 'bg-slate-950/40 border-slate-800 text-slate-600'}`}>
+                  <div className="font-bold flex items-center gap-1">⭐ Novice Cyber</div>
+                  <div className="text-[10px] opacity-70">Joined CyberHub</div>
+                </div>
+                <div className={`p-3 rounded-xl border ${userRank >= 5 ? 'bg-slate-950 border-cyan-500/40 text-cyan-300' : 'bg-slate-950/40 border-slate-800 text-slate-600'}`}>
+                  <div className="font-bold flex items-center gap-1">⚡ Power User</div>
+                  <div className="text-[10px] opacity-70">Rank Level 5+</div>
+                </div>
+                <div className={`p-3 rounded-xl border ${userRank >= 20 ? 'bg-slate-950 border-cyan-500/40 text-cyan-300' : 'bg-slate-950/40 border-slate-800 text-slate-600'}`}>
+                  <div className="font-bold flex items-center gap-1">🚀 Grid Veteran</div>
+                  <div className="text-[10px] opacity-70">Rank Level 20+</div>
+                </div>
+                <div className={`p-3 rounded-xl border ${isAdmin ? 'bg-amber-950/40 border-amber-500/40 text-amber-300' : 'bg-slate-950/40 border-slate-800 text-slate-600'}`}>
+                  <div className="font-bold flex items-center gap-1">👑 Master Admin</div>
+                  <div className="text-[10px] opacity-70">System Authority</div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
@@ -799,7 +896,7 @@ export default function App() {
         </div>
       )}
 
-      {/* ROOM STYLING MODAL WITH DYNAMIC THEMES */}
+      {/* ROOM STYLING MODAL */}
       {showRoomStyleModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4">
@@ -981,12 +1078,20 @@ export default function App() {
         <div className="flex-1 flex flex-col h-screen">
           <header className="h-16 bg-slate-900 border-b border-slate-800 px-4 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-3">
-              <div className={`w-10 h-10 rounded-xl bg-gradient-to-tr ${userGradient} flex items-center justify-center text-xl shadow-md`}>
+              <button 
+                onClick={() => setShowProfileModal(true)}
+                className={`w-10 h-10 rounded-xl bg-gradient-to-tr ${userGradient} flex items-center justify-center text-xl shadow-md cursor-pointer hover:opacity-90 transition`}
+              >
                 {currentBadgeIcon}
-              </div>
+              </button>
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="font-extrabold text-slate-100">{userName}</h2>
+                  <h2 
+                    onClick={() => setShowProfileModal(true)}
+                    className="font-extrabold text-slate-100 cursor-pointer hover:text-cyan-400 transition"
+                  >
+                    {userName}
+                  </h2>
                   <span className="text-[10px] bg-slate-800 text-cyan-300 border border-slate-700 px-2 py-0.5 rounded-full font-bold">
                     Rank {userRank}
                   </span>
@@ -1002,10 +1107,17 @@ export default function App() {
 
             <div className="flex items-center gap-2">
               <button
+                onClick={() => setShowProfileModal(true)}
+                className="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 font-bold transition"
+              >
+                <User className="w-4 h-4 text-cyan-400" /> Profile
+              </button>
+
+              <button
                 onClick={() => setShowReportModal(true)}
                 className="bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 border border-rose-500/30 text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 font-bold transition"
               >
-                <Flag className="w-4 h-4 text-rose-400" /> <span>Report Node</span>
+                <Flag className="w-4 h-4 text-rose-400" /> Report
               </button>
 
               {(isCurrentRoomCreator || isAdmin) && (
@@ -1014,14 +1126,14 @@ export default function App() {
                     onClick={() => setShowRoomStyleModal(true)}
                     className="bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/30 text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 font-bold transition"
                   >
-                    <Palette className="w-4 h-4" /> <span>Room Style</span>
+                    <Palette className="w-4 h-4" /> Room Style
                   </button>
 
                   <button
                     onClick={() => setShowReportDashboard(true)}
                     className="bg-amber-950/40 hover:bg-amber-900/60 text-amber-300 border border-amber-500/30 text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 font-bold transition"
                   >
-                    <ShieldAlert className="w-4 h-4" /> <span>Reports ({reportsList.length})</span>
+                    <ShieldAlert className="w-4 h-4" /> Reports ({reportsList.length})
                   </button>
                 </>
               )}
@@ -1032,7 +1144,7 @@ export default function App() {
                     onClick={() => setShowBanModal(true)}
                     className="bg-rose-600 hover:bg-rose-500 text-white text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 font-extrabold shadow-lg shadow-rose-500/30"
                   >
-                    <Ban className="w-4 h-4" /> <span>Ban User</span>
+                    <Ban className="w-4 h-4" /> Ban User
                   </button>
 
                   <button
@@ -1050,9 +1162,8 @@ export default function App() {
                   <button
                     onClick={handleMasterSystemReset}
                     className="bg-rose-950/80 hover:bg-rose-900 text-rose-200 border border-rose-500/40 text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 font-extrabold"
-                    title="Purge all system data and reset stale accounts"
                   >
-                    <RotateCcw className="w-4 h-4" /> Purge System Data
+                    <RotateCcw className="w-4 h-4" /> Purge Data
                   </button>
                 </>
               )}
@@ -1061,13 +1172,13 @@ export default function App() {
                 onClick={handleSignOut}
                 className="bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 font-bold"
               >
-                <LogOut className="w-4 h-4" /> <span>Sign Out</span>
+                <LogOut className="w-4 h-4" /> Sign Out
               </button>
             </div>
           </header>
 
           <div className="flex-1 flex overflow-hidden">
-            {/* SIDEBAR ROOMS WITH DISTINCT JOIN & CREATE SECTIONS */}
+            {/* SIDEBAR ROOMS WITH JOIN & CREATE SECTIONS */}
             <aside className="w-64 bg-slate-900/80 border-r border-slate-800 p-4 flex flex-col gap-4">
               <div className="text-xs font-bold text-cyan-400 uppercase tracking-wider flex items-center gap-2">
                 <Users className="w-4 h-4" />
@@ -1197,6 +1308,11 @@ export default function App() {
                             {isMsgAdmin && <Crown className="w-3.5 h-3.5 text-amber-400" />}
                             {m.userName}
                           </span>
+                          {m.userRoomBadge && (
+                            <span className="text-[9px] bg-cyan-950 border border-cyan-500/40 text-cyan-300 px-1.5 py-0.5 rounded font-bold">
+                              {m.userRoomBadge}
+                            </span>
+                          )}
                         </div>
 
                         <div className={`p-3.5 rounded-2xl text-sm ${
